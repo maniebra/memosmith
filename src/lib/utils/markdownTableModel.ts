@@ -1,13 +1,25 @@
+import {
+  applyTableStyle,
+  readCellStyle,
+  serializedTableCell,
+  stripTableDir,
+  tableDirSuffix,
+} from "./markdownTableStyle";
+export { serializedTableCell };
 export type TableAlignment = "left" | "center" | "right" | null;
+export type TableDirection = "ltr" | "rtl";
 export type TableCell = {
   text: string;
   colspan: number;
   rowspan: number;
   background?: string;
+  align?: Exclude<TableAlignment, null>;
+  dir?: TableDirection;
   covered: boolean;
 };
 export type MarkdownTable = {
   alignments: TableAlignment[];
+  dir?: TableDirection;
   rows: TableCell[][];
 };
 export type TableEdit =
@@ -24,6 +36,20 @@ export type TableEdit =
       row: number;
       column: number;
       background?: string;
+    }
+  | { type: "set-table-align"; align: TableAlignment }
+  | { type: "set-table-dir"; dir?: TableDirection }
+  | {
+      type: "set-cell-align";
+      row: number;
+      column: number;
+      align: TableAlignment;
+    }
+  | {
+      type: "set-cell-dir";
+      row: number;
+      column: number;
+      dir?: TableDirection;
     };
 export const DEFAULT_TABLE_MARKDOWN =
   "| Column 1 | Column 2 |\n| --- | --- |\n|  |  |";
@@ -107,7 +133,7 @@ function separatorAlign(cell: string): TableAlignment | false {
         : null;
 }
 export function tableSeparator(line: string) {
-  const cells = splitTableRow(line);
+  const cells = splitTableRow(stripTableDir(line).line);
   const alignments = cells.map(separatorAlign);
   return alignments.length > 0 &&
     alignments.every((alignment) => alignment !== false)
@@ -138,6 +164,8 @@ export function parseTableCell(source: string): TableCell {
       cell.rowspan = Math.max(1, Number(value) || 1);
     } else if (key === "bg" && /^#[\da-f]{6}$/i.test(value ?? "")) {
       cell.background = value.toLowerCase();
+    } else {
+      readCellStyle(cell, key, value);
     }
   }
   return {
@@ -164,7 +192,7 @@ function normalizeTable(table: MarkdownTable): MarkdownTable {
       ...Array.from({ length: width - cells.length }, emptyTableCell),
     ];
   });
-  return { alignments, rows };
+  return { alignments, rows, dir: table.dir };
 }
 export function parseMarkdownTable(lines: string[]): MarkdownTable | null {
   const alignments = tableSeparator(lines[1]);
@@ -173,23 +201,11 @@ export function parseMarkdownTable(lines: string[]): MarkdownTable | null {
   }
   return normalizeTable({
     alignments,
+    dir: stripTableDir(lines[1]).dir,
     rows: lines
       .filter((_, index) => index !== 1)
       .map((line) => splitTableRow(line).map(parseTableCell)),
   });
-}
-function escapedTableText(text: string) {
-  return text.replace(/\n/g, " ").replace(/\|/g, "\\|");
-}
-export function serializedTableCell(cell: TableCell) {
-  const meta = [
-    cell.covered ? "covered" : "",
-    cell.colspan > 1 ? `colspan=${cell.colspan}` : "",
-    cell.rowspan > 1 ? `rowspan=${cell.rowspan}` : "",
-    cell.background ? `bg=${cell.background}` : "",
-  ].filter(Boolean);
-  const text = escapedTableText(cell.text);
-  return `${meta.length ? `{:: ${meta.join(" ")} ::} ` : ""}${text}`;
 }
 function alignmentMarker(alignment: TableAlignment) {
   return alignment === "center"
@@ -205,7 +221,9 @@ export function serializeMarkdownTable(table: MarkdownTable) {
   const rows = normalized.rows.map(
     (row) => `| ${row.map(serializedTableCell).join(" | ")} |`,
   );
-  const separator = `| ${normalized.alignments.map(alignmentMarker).join(" | ")} |`;
+  const separator = `| ${normalized.alignments
+    .map(alignmentMarker)
+    .join(" | ")} |${tableDirSuffix(normalized.dir)}`;
   return [rows[0], separator, ...rows.slice(1)].join("\n");
 }
 function tableCellAt(table: MarkdownTable, row: number, column: number) {
@@ -333,6 +351,9 @@ function applyTableEdit(table: MarkdownTable, edit: TableEdit): MarkdownTable {
   // Deletions run before the cell guard: a merged-over cell is still removable.
   if (edit.type === "delete-row" || edit.type === "delete-column") {
     deleteTableLine(next, edit.type === "delete-row" ? row : column, edit.type);
+    return normalizeTable(next);
+  }
+  if (applyTableStyle(next, edit, tableCellAt(next, row, column))) {
     return normalizeTable(next);
   }
   const cell = tableCellAt(next, row, column);

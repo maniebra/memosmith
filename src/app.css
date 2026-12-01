@@ -969,7 +969,7 @@ textarea,
   }
 
   .md-table {
-    @apply w-full border-collapse text-left text-[0.95em];
+    @apply w-full border-collapse text-start text-[0.95em];
   }
 
   .md-table th {

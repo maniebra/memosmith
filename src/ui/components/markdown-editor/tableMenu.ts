@@ -1,5 +1,6 @@
 import { shortcutKey } from "../../../lib/utils/shortcutKey";
 import type { ContextMenuItem } from "../ContextMenu.svelte";
+import { tableStyleEdit, tableStyleItems } from "./tableStyleMenu";
 import { withoutEmptyCaret } from "./dom";
 import type { Editor, TableMenuApi } from "./types";
 
@@ -69,6 +70,12 @@ class EditorTableMenu {
       });
     } else if (actionName === "clear-color") {
       update(preview, { type: "set-cell-background", row, column });
+    } else {
+      const edit = tableStyleEdit(actionName ?? "", row, column);
+
+      if (edit) {
+        update(preview, edit);
+      }
     }
   }
 
@@ -380,6 +387,10 @@ class EditorTableMenu {
       ),
       this.item(preview, cell, "editor.clearCellColor", "clear-color"),
       { separator: true },
+      ...tableStyleItems(
+        (key) => this.e.t(key),
+        (action) => this.tableAction(preview, cell, action),
+      ),
     ];
   }
 }
