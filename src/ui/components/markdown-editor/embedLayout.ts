@@ -1,4 +1,6 @@
-import { AlignCenter, AlignLeft, AlignRight, Trash2 } from "@lucide/svelte";
+import { Trash2 } from "@lucide/svelte";
+import { blockJustify } from "../../../lib/utils/markdownInline";
+import { blockStyleItems } from "./blockStyleMenu";
 import {
   isMediaLine,
   liveDiagramFenceLine,
@@ -89,6 +91,7 @@ class EditorEmbedLayout {
 
       return {
         ...(dataset.livediagramAlign && { align: dataset.livediagramAlign }),
+        ...(dataset.livediagramDir && { dir: dataset.livediagramDir }),
         ...(Number.isFinite(width) && width > 0 && { width }),
       };
     }
@@ -105,7 +108,11 @@ class EditorEmbedLayout {
   /** Rewrites just the opening fence, so the source itself is never touched. */
   private setLiveDiagramOption(
     preview: HTMLElement,
-    options: { width?: number | null; align?: string | null },
+    options: {
+      width?: number | null;
+      align?: string | null;
+      dir?: string | null;
+    },
   ) {
     const e = this.e;
     const current = this.embedSource(preview);
@@ -124,11 +131,13 @@ class EditorEmbedLayout {
       options.width === undefined
         ? current.width
         : (options.width ?? undefined);
+    const dir =
+      options.dir === undefined ? current.dir : (options.dir ?? undefined);
     const language = /```(\w*)/.exec(open.textContent ?? "")?.[1] || "plantuml";
 
     e.value =
       e.value.slice(0, start) +
-      liveDiagramFenceLine(language, align, width) +
+      liveDiagramFenceLine(language, align, width, dir) +
       e.value.slice(start + e.sourceLength(open));
     e.render(null);
     e.props.onInput();
@@ -136,15 +145,11 @@ class EditorEmbedLayout {
 
   /** Width in pixels and alignment ride along in the block's own JSON. */
   applyEmbedLayout(preview: HTMLElement, button: HTMLElement) {
-    const { width, align } = this.embedSource(preview);
+    const { width, align, dir } = this.embedSource(preview);
     const svg = button.querySelector("svg, img") as HTMLElement | null;
 
-    preview.style.justifyContent =
-      align === "center"
-        ? "center"
-        : align === "right"
-          ? "flex-end"
-          : "flex-start";
+    preview.dir = dir === "ltr" || dir === "rtl" || dir === "auto" ? dir : "auto";
+    preview.style.justifyContent = blockJustify(align);
     button.style.width = typeof width === "number" ? `${width}px` : "";
     // A sized card scales its thumbnail; an unsized one keeps its own size.
     svg?.style.setProperty("width", typeof width === "number" ? "100%" : "");
@@ -152,7 +157,11 @@ class EditorEmbedLayout {
 
   setEmbedOption(
     preview: HTMLElement,
-    options: { width?: number | null; align?: string | null },
+    options: {
+      width?: number | null;
+      align?: string | null;
+      dir?: string | null;
+    },
   ) {
     if (this.isLiveDiagramPreview(preview)) {
       this.setLiveDiagramOption(preview, options);
@@ -179,9 +188,9 @@ class EditorEmbedLayout {
 
   /** The modals only know their own content, so layout is carried over here. */
   withEmbedLayout(preview: HTMLElement, source: string) {
-    const { width, align } = this.embedSource(preview);
+    const { width, align, dir } = this.embedSource(preview);
 
-    if (width === undefined && align === undefined) {
+    if (width === undefined && align === undefined && dir === undefined) {
       return source;
     }
 
@@ -190,6 +199,7 @@ class EditorEmbedLayout {
         ...JSON.parse(source),
         ...(width !== undefined && { width }),
         ...(align !== undefined && { align }),
+        ...(dir !== undefined && { dir }),
       });
     } catch {
       return source;
@@ -340,7 +350,9 @@ class EditorEmbedLayout {
     }
 
     return [
-      ...this.alignEntries((align) => this.setEmbedOption(preview, { align })),
+      ...blockStyleItems((key) => this.e.t(key), (patch) =>
+        this.setEmbedOption(preview, patch),
+      ),
       {
         label: this.e.t("editor.resetSize"),
         onSelect: () => this.setEmbedOption(preview, { width: null }),
@@ -351,29 +363,6 @@ class EditorEmbedLayout {
         onSelect: () => this.deleteEmbed(preview),
       },
       { separator: true },
-    ];
-  }
-
-  private alignEntries(
-    apply: (align: "left" | "center" | "right" | null) => void,
-    leftValue: "left" | null = null,
-  ): ContextMenuItem[] {
-    return [
-      {
-        label: this.e.t("editor.alignLeft"),
-        icon: AlignLeft,
-        onSelect: () => apply(leftValue),
-      },
-      {
-        label: this.e.t("editor.alignCenter"),
-        icon: AlignCenter,
-        onSelect: () => apply("center"),
-      },
-      {
-        label: this.e.t("editor.alignRight"),
-        icon: AlignRight,
-        onSelect: () => apply("right"),
-      },
     ];
   }
 
@@ -390,9 +379,8 @@ class EditorEmbedLayout {
     }
 
     return [
-      ...this.alignEntries(
-        (align) => this.setMediaOption(range, { align: align ?? undefined }),
-        "left",
+      ...blockStyleItems((key) => e.t(key), (patch) =>
+        this.setMediaOption(range, patch),
       ),
       { separator: true },
     ];

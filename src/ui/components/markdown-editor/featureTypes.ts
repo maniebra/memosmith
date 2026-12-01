@@ -58,7 +58,11 @@ export type EmbedLayoutApi = {
   applyEmbedLayout: (preview: HTMLElement, button: HTMLElement) => void;
   setEmbedOption: (
     preview: HTMLElement,
-    options: { width?: number | null; align?: string | null },
+    options: {
+      width?: number | null;
+      align?: string | null;
+      dir?: string | null;
+    },
   ) => void;
   withEmbedLayout: (preview: HTMLElement, source: string) => string;
   startEmbedResize: (event: PointerEvent, handle: HTMLElement) => void;

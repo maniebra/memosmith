@@ -7,7 +7,7 @@ import {
 } from "./markdownTableStyle";
 export { serializedTableCell };
 export type TableAlignment = "left" | "center" | "right" | null;
-export type TableDirection = "ltr" | "rtl";
+export type TableDirection = "ltr" | "rtl" | "auto";
 export type TableCell = {
   text: string;
   colspan: number;

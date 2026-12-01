@@ -1,7 +1,4 @@
 import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
   Baseline,
   Bold,
   Eraser,
@@ -16,7 +13,8 @@ import {
   type HighlightColor,
   type InlineMarker,
 } from "../../../lib/utils/markdown";
-import { withTextAlign } from "../../../lib/utils/markdownInline";
+import { withLineStyle } from "../../../lib/utils/markdownInline";
+import { blockStyleItems } from "./blockStyleMenu";
 import type { ContextMenuItem } from "../ContextMenu.svelte";
 import type { Editor } from "./types";
 
@@ -155,22 +153,11 @@ export function textAlignItems(e: Editor): ContextMenuItem[] {
     return [];
   }
 
-  // Left stays explicit: it still means something in a right-to-left line.
-  const aligns = [
-    ["left", "editor.alignLeft", AlignLeft],
-    ["center", "editor.alignCenter", AlignCenter],
-    ["right", "editor.alignRight", AlignRight],
-  ] as const;
-
   return [
-    ...aligns.map(([align, label, icon]) => ({
-      label: e.t(label),
-      icon,
-      onSelect: () => {
-        e.element?.focus();
-        e.replace(range.start, range.end, withTextAlign(line, align));
-      },
-    })),
+    ...blockStyleItems((key) => e.t(key), (patch) => {
+      e.element?.focus({ preventScroll: true });
+      e.replace(range.start, range.end, withLineStyle(line, patch));
+    }),
     { separator: true },
   ];
 }

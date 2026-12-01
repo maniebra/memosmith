@@ -5,7 +5,7 @@ import type {
   TableEdit,
 } from "./markdownTableModel";
 
-const TABLE_DIR_SUFFIX = /\s*\{::\s*dir=(ltr|rtl)\s*::\}\s*$/;
+const TABLE_DIR_SUFFIX = /\s*\{::\s*dir=(ltr|rtl|auto)\s*::\}\s*$/;
 
 export function stripTableDir(line: string) {
   const match = TABLE_DIR_SUFFIX.exec(line);
@@ -26,7 +26,7 @@ export function readCellStyle(cell: TableCell, key: string, value?: string) {
     (value === "left" || value === "center" || value === "right")
   ) {
     cell.align = value;
-  } else if (key === "dir" && (value === "ltr" || value === "rtl")) {
+  } else if (key === "dir" && (value === "ltr" || value === "rtl" || value === "auto")) {
     cell.dir = value;
   }
 }

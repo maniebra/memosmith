@@ -461,7 +461,7 @@ class DocumentRenderer {
     // A run of bullets, tasks or numbers is one block: one handle, one drag.
     const listed = LIST_CLASSES.has(className);
     // Nested items draw a guide per level, like Obsidian's indent lines.
-    const { html, align } = renderAlignedLine(line, this.inlineOptions);
+    const { html, align, dir } = renderAlignedLine(line, this.inlineOptions);
     const styles = [
       indent ? `padding-left:${indent * 0.75}rem` : "",
       indent && listed ? `--md-guides:${indent * 0.75}rem` : "",
@@ -476,7 +476,7 @@ class DocumentRenderer {
     const list = listed ? ` data-list="${this.listGroup}"` : "";
 
     this.output.push(
-      `<div dir="auto" class="md-block ${className}"${style}${list} data-text>${html}</div>`,
+      `<div dir="${dir ?? "auto"}" class="md-block ${className}"${style}${list} data-text>${html}</div>`,
     );
     return index + 1;
   }

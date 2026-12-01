@@ -5,7 +5,7 @@ import type { ContextMenuItem } from "../ContextMenu.svelte";
 
 const ICONS = { left: AlignLeft, center: AlignCenter, right: AlignRight };
 const ALIGN = ["left", "center", "right", "default"] as const;
-const DIR = ["ltr", "rtl", "default"] as const;
+const DIR = ["ltr", "rtl", "auto"] as const;
 const ALIGN_KEYS = {
   table: {
     left: "editor.tableAlignLeft",
@@ -24,12 +24,12 @@ const DIR_KEYS = {
   table: {
     ltr: "editor.tableDirLtr",
     rtl: "editor.tableDirRtl",
-    default: "editor.tableDirDefault",
+    auto: "editor.tableDirDefault",
   },
   cell: {
     ltr: "editor.cellDirLtr",
     rtl: "editor.cellDirRtl",
-    default: "editor.cellDirDefault",
+    auto: "editor.cellDirDefault",
   },
 } as const satisfies Record<string, Record<string, I18nKey>>;
 
@@ -56,7 +56,8 @@ export function tableStyleEdit(
   }
 
   if (kind === "dir") {
-    const dir = value === "ltr" || value === "rtl" ? value : undefined;
+    const dir =
+      value === "ltr" || value === "rtl" || value === "auto" ? value : undefined;
 
     return scope === "table"
       ? { type: "set-table-dir", dir }
