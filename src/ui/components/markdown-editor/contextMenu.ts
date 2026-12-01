@@ -236,11 +236,7 @@ class EditorContextMenu {
       return;
     }
 
-    e.element?.focus();
-
-    if (!this.selectMenuTableCell(target)) {
-      placeCaretAtPoint(this.e, event);
-    }
+    this.placeMenuCaret(event, target);
 
     const textSelection = e.selectionOffsets();
     const table = e.tableSelection();
@@ -256,6 +252,26 @@ class EditorContextMenu {
       ),
       textSelection,
     };
+  }
+
+  /** Keep the page still. A table click must not unfold the source lines. */
+  private placeMenuCaret(event: MouseEvent, target: HTMLElement) {
+    const e = this.e;
+    const snapshot = e.scrollSnapshot();
+    const inTable = Boolean(target.closest(".md-table-preview"));
+
+    if (!inTable) {
+      e.element?.focus({ preventScroll: true });
+    }
+
+    if (inTable) {
+      this.selectMenuTableCell(target);
+    } else if (!this.selectMenuTableCell(target)) {
+      placeCaretAtPoint(e, event);
+    }
+
+    e.restoreScrollSnapshot(snapshot);
+    requestAnimationFrame(() => e.restoreScrollSnapshot(snapshot));
   }
 
   /** The selection is the prompt; generated markdown lands right after it. */
