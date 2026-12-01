@@ -115,7 +115,7 @@ class EntryActions {
   }
 
   /** Turns `a/b/b.dir.md` back into `a/b.md` when `a/b` holds nothing else. */
-  async convertFolderToNote(folder: string) {
+  async convertFolderToNote(folder: string, quiet = false) {
     const from = dirNotePath(folder);
     const target = withNoteExtension(folder);
 
@@ -135,16 +135,21 @@ class EntryActions {
       collapseDirNote(this.spacePath(folder)),
     );
 
-    if (moved) {
-      await this.foldFolderMeta(folder, target);
+    if (!moved) {
+      if (!quiet) {
+        this.context.statusMessage = "Folder still has files";
+      }
+      return;
     }
+
+    await this.foldFolderMeta(folder, target);
   }
 
   /** Collapses every folder that no longer holds a file, deepest first. */
   async collapseEmptyFolders() {
     for (const folder of aloneDirNotes(this.context.spaceNotes)) {
       if (folder !== keptFolder) {
-        await this.convertFolderToNote(folder);
+        await this.convertFolderToNote(folder, true);
       }
     }
   }
