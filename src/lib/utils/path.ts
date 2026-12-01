@@ -66,6 +66,37 @@ export function isDirNotePath(notePath: string): boolean {
   return Boolean(parentName && name === dirNoteName(parentName));
 }
 
+/** True when `folder` has its own page and no notes under it. */
+export function dirNoteIsAlone(notes: string[], folder: string): boolean {
+  const own = dirNotePath(folder);
+  const prefix = `${folder}/`;
+
+  return (
+    notes.includes(own) &&
+    notes.every((note) => note === own || !note.startsWith(prefix))
+  );
+}
+
+/** Those folders, deepest first, so a parent is judged after its children. */
+export function aloneDirNotes(notes: string[]): string[] {
+  return notes
+    .filter(isDirNotePath)
+    .map((note) => note.slice(0, note.lastIndexOf("/")))
+    .filter((folder) => dirNoteIsAlone(notes, folder))
+    .sort((a, b) => b.length - a.length);
+}
+
+/** A collapsed folder page now lives at `<folder>.md`. Other paths stay put. */
+export function collapsedNotePath(notes: string[], notePath: string): string {
+  if (notes.includes(notePath) || !isDirNotePath(notePath)) {
+    return notePath;
+  }
+
+  const file = withNoteExtension(notePath.slice(0, notePath.lastIndexOf("/")));
+
+  return notes.includes(file) ? file : notePath;
+}
+
 export function entryPathFromNote(notePath: string): string {
   return isDirNotePath(notePath)
     ? notePath.split("/").slice(0, -1).join("/")

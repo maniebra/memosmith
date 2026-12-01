@@ -28,6 +28,7 @@ import {
 } from "../../lib/utils/wikilinks";
 import type { EditorPageContext } from "./editorPageContext";
 import { safeName } from "./editorPageUtils";
+import { keepEmptyFolder } from "./editorPageEntryActions";
 
 type CoreActions = {
   flushNoteSave: () => Promise<void>;
@@ -38,8 +39,9 @@ type CoreActions = {
 export function createSpaceActions(
   context: EditorPageContext,
   core: CoreActions,
+  afterRefresh: () => Promise<void> = async () => {},
 ) {
-  const service = new SpaceActions(context, core);
+  const service = new SpaceActions(context, core, afterRefresh);
   return {
     chooseSpace: service.chooseSpace.bind(service),
     createSpaceNote: service.createSpaceNote.bind(service),
@@ -51,9 +53,12 @@ export function createSpaceActions(
 }
 
 class SpaceActions {
+  private collapsing = false;
+
   constructor(
     private context: EditorPageContext,
     private core: CoreActions,
+    private afterRefresh: () => Promise<void>,
   ) {}
 
   spacePath(relativePath: string) {
@@ -78,6 +83,17 @@ class SpaceActions {
     this.context.spaceNotes = notes;
     this.context.spaceMeta = meta;
     this.context.databases = databaseSummaries;
+
+    if (this.collapsing) {
+      return;
+    }
+
+    this.collapsing = true;
+    try {
+      await this.afterRefresh();
+    } finally {
+      this.collapsing = false;
+    }
   }
 
   async chooseSpace() {
@@ -122,14 +138,23 @@ class SpaceActions {
   ) {
     await this.core.flushNoteSave();
     const parent = parentPath ? `${parentPath}/` : "";
+    const stem = `${parent}${safeName(name)}`;
     const relativePath = folder
-      ? dirNotePath(`${parent}${safeName(name)}`)
+      ? dirNotePath(stem)
       : `${parent}${withNoteExtension(safeName(name))}`;
-    await createNote(this.spacePath(relativePath));
-    if (text) {
-      await writeNote(this.spacePath(relativePath), text);
+
+    if (folder) {
+      keepEmptyFolder(stem);
     }
-    await this.refreshSpace();
+    try {
+      await createNote(this.spacePath(relativePath));
+      if (text) {
+        await writeNote(this.spacePath(relativePath), text);
+      }
+      await this.refreshSpace();
+    } finally {
+      keepEmptyFolder(null);
+    }
     this.context.activeTab = relativePath;
     this.context.activeDatabaseId = null;
     this.core.setEditorText(text, this.spacePath(relativePath));

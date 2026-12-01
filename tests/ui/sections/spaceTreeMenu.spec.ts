@@ -6,6 +6,7 @@ vi.mock("@lucide/svelte", () => ({
   ChevronDown: "icon",
   ChevronRight: "icon",
   FolderOpen: "icon",
+  FileText: "icon",
   FolderPlus: "icon",
   FolderSymlink: "icon",
   Pencil: "icon",
@@ -25,6 +26,7 @@ const deps = (onConvertToFolder = vi.fn()) => ({
   onExpand: vi.fn(),
   onStartRename: vi.fn(),
   onConvertToFolder,
+  onConvertToNote: vi.fn(),
   onDelete: vi.fn(),
 });
 
@@ -57,6 +59,21 @@ describe("Convert to folder", () => {
     );
 
     expect(labels(folder)).not.toContain("Convert to folder");
+    expect(labels(folder)).toContain("Convert to note");
     expect(labels(readable)).not.toContain("Convert to folder");
+  });
+
+  it("turns an empty folder back into a note", () => {
+    const convert = vi.fn();
+    const items = treeContextItems(
+      { name: "n", path: "n", note: "n/n.dir.md", children: [] },
+      { ...deps(), onConvertToNote: convert },
+    );
+    const entry = items.find(
+      (item) => "label" in item && item.label === "Convert to note",
+    );
+
+    (entry as { onSelect: () => void }).onSelect();
+    expect(convert).toHaveBeenCalledWith("n");
   });
 });

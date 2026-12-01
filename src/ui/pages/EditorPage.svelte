@@ -36,6 +36,7 @@
     displayNoteName,
     displayNotePath,
     dirname,
+    collapsedNotePath,
     entryPathFromNote,
     normalizePath,
   } from "../../lib/utils/path";
@@ -317,6 +318,11 @@
     get statusMessage() { return statusMessage; },
     set statusMessage(value) { statusMessage = value; },
     get t() { return $i18n.t; },
+    remapNotePath(from: string, to: string) {
+      openTabs = openTabs.map((id) => (id === from ? to : id));
+      pinnedTabs = pinnedTabs.map((id) => (id === from ? to : id));
+      tiles = replaceLeaf(tiles, from, to);
+    },
     get words() { return words; },
     set words(value) { words = value; },
   };
@@ -326,7 +332,11 @@
   const meta = traced("meta", createMetaActions(context));
   const assets = traced("assets", createAssetActions(context, meta));
   const grammar = traced("grammar", createGrammarActions(context, { updateNote }));
-  const space = traced("space", createSpaceActions(context, core));
+  let collapseEmptyFolders = async () => {};
+  const space = traced(
+    "space",
+    createSpaceActions(context, core, () => collapseEmptyFolders()),
+  );
   const databasesApi = traced(
     "databases",
     createDatabaseActions(context, core, space.refreshSpace),
@@ -335,6 +345,7 @@
     "entries",
     createEntryActions(context, core, space.refreshSpace, space.spacePath),
   );
+  collapseEmptyFolders = () => entries.collapseEmptyFolders();
   const wikilinks = traced(
     "wikilinks",
     createWikilinkActions(context, assets, space.spacePath),
@@ -583,7 +594,10 @@
   runWithStatus(async () => {
     await space.refreshSpace();
     spaceLoaded = true;
-    await tabs.restoreTab(storedTabs.active);
+    const active = storedTabs.active
+      ? collapsedNotePath(spaceNotes, storedTabs.active)
+      : null;
+    await tabs.restoreTab(active);
   });
 
   onMount(() => {

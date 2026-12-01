@@ -36,6 +36,7 @@
   export let onCreate: (parentPath: string, name: string) => void;
   export let onDelete: (relativePath: string) => void;
   export let onConvertToFolder: (notePath: string) => void;
+  export let onConvertToNote: (folderPath: string) => void;
   export let onMove: (
     relativePath: string,
     destFolder: string,
@@ -160,6 +161,7 @@
       onExpand: (path) => (collapsed = { ...collapsed, [path]: false }),
       onStartRename,
       onConvertToFolder,
+      onConvertToNote,
       onDelete,
       onAddReadables,
     });
@@ -356,6 +358,7 @@
           {onCreate}
           {onDelete}
           {onConvertToFolder}
+          {onConvertToNote}
           {onMove}
           {onCancelEdit}
           {onDetach}

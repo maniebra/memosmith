@@ -213,6 +213,10 @@
             actions.runWithStatus(() =>
               actions.convertNoteToFolder(notePath),
             )}
+          onConvertToNote={(folderPath) =>
+            actions.runWithStatus(() =>
+              actions.convertFolderToNote(folderPath),
+            )}
           onMove={(relativePath, destFolder, siblingOrder) =>
             actions.runWithStatus(() =>
               actions.moveSpaceEntry(relativePath, destFolder, siblingOrder),

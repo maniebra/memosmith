@@ -1,4 +1,5 @@
 import {
+  collapseDirNote,
   confirmDelete,
   createNote,
   deletePageMeta,
@@ -13,12 +14,15 @@ import {
 import { cleanPageMeta } from "../../lib/utils/pageMeta";
 import {
   basename,
+  aloneDirNotes,
+  dirNoteIsAlone,
   dirNoteName,
   dirNotePath,
   displayNotePath,
   entryPathFromNote,
   isDirNotePath,
   stripNoteExtension,
+  withNoteExtension,
 } from "../../lib/utils/path";
 import type { EditorPageContext } from "./editorPageContext";
 import {
@@ -49,7 +53,16 @@ export function createEntryActions(
     orderSiblings: service.applySiblingOrder.bind(service),
     renameSpaceEntry: service.renameSpaceEntry.bind(service),
     convertNoteToFolder: service.convertNoteToFolder.bind(service),
+    convertFolderToNote: service.convertFolderToNote.bind(service),
+    collapseEmptyFolders: service.collapseEmptyFolders.bind(service),
   };
+}
+
+/** Skip collapsing a folder the user just created, until the next refresh. */
+let keptFolder: string | null = null;
+
+export function keepEmptyFolder(folder: string | null) {
+  keptFolder = folder;
 }
 
 class EntryActions {
@@ -86,14 +99,54 @@ class EntryActions {
     }
 
     // The dir note is a note like any other, so the rest is a plain move.
+    keepEmptyFolder(folder);
     const next = { folder: false, path: target };
 
-    await this.applyMove(relativePath, next, async () => {
-      const text = await readNote(this.spacePath(relativePath));
-      await createNote(this.spacePath(target));
-      await writeNote(this.spacePath(target), text);
-      await deletePath(this.spacePath(relativePath));
-    });
+    try {
+      await this.applyMove(relativePath, next, async () => {
+        const text = await readNote(this.spacePath(relativePath));
+        await createNote(this.spacePath(target));
+        await writeNote(this.spacePath(target), text);
+        await deletePath(this.spacePath(relativePath));
+      });
+    } finally {
+      keepEmptyFolder(null);
+    }
+  }
+
+  /** Turns `a/b/b.dir.md` back into `a/b.md` when `a/b` holds nothing else. */
+  async convertFolderToNote(folder: string) {
+    const from = dirNotePath(folder);
+    const target = withNoteExtension(folder);
+
+    if (!dirNoteIsAlone(this.context.spaceNotes, folder)) {
+      return;
+    }
+
+    if (
+      this.folderHasReadable(folder) ||
+      pathTaken(this.context.spaceNotes, target)
+    ) {
+      return;
+    }
+
+    const next = { folder: false, path: target };
+    const moved = await this.applyMove(from, next, () =>
+      collapseDirNote(this.spacePath(folder)),
+    );
+
+    if (moved) {
+      await this.foldFolderMeta(folder, target);
+    }
+  }
+
+  /** Collapses every folder that no longer holds a file, deepest first. */
+  async collapseEmptyFolders() {
+    for (const folder of aloneDirNotes(this.context.spaceNotes)) {
+      if (folder !== keptFolder) {
+        await this.convertFolderToNote(folder);
+      }
+    }
   }
 
   /**
@@ -141,11 +194,13 @@ class EntryActions {
   private async applyMove(
     relativePath: string,
     next: ReturnType<typeof renameTarget>,
-    move?: () => Promise<void>,
+    move?: () => Promise<boolean | void>,
   ) {
     await this.core.flushNoteSave();
     if (move) {
-      await move();
+      if ((await move()) === false) {
+        return false;
+      }
     } else {
       await renamePath(this.spacePath(relativePath), this.spacePath(next.path));
       await renameDirectoryNote(
@@ -178,6 +233,7 @@ class EntryActions {
     this.context.statusMessage = this.context.t("app.renamedTo", {
       name: displayNotePath(next.path),
     });
+    return true;
   }
 
   async deleteSpaceEntry(relativePath: string) {
@@ -234,6 +290,10 @@ class EntryActions {
         this.spacePath(next.path),
       );
     }
+
+    if (isDirNotePath(from) && !next.folder) {
+      this.context.remapNotePath(from, next.path);
+    }
   }
 
   private updateActiveTabPath(
@@ -264,6 +324,26 @@ class EntryActions {
         (active === relativePath ||
           (folder && active.startsWith(`${relativePath}/`))),
     );
+  }
+
+  private folderHasReadable(folder: string) {
+    return this.context.readables.some((entry) => (entry.folder ?? "") === folder);
+  }
+
+  /** Sidebar order lives on the folder path; the note path needs it now. */
+  private async foldFolderMeta(folder: string, target: string) {
+    const current = this.context.spaceMeta[folder];
+
+    if (!current || !this.context.spaceRoot) {
+      return;
+    }
+
+    const meta = { ...this.context.spaceMeta };
+
+    meta[target] = { ...meta[target], ...current };
+    delete meta[folder];
+    this.context.spaceMeta = meta;
+    await saveSpaceMeta(this.context.spaceRoot, meta);
   }
 
   private pruneRoot(relativePath: string) {

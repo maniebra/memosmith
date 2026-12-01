@@ -56,6 +56,7 @@ export type EditorPageContext = {
     key: I18nKey,
     values?: Record<string, string | number>,
   ) => string;
+  remapNotePath: (from: string, to: string) => void;
 };
 
 export type EditorPageActionDeps = {
@@ -91,6 +92,7 @@ export type EditorPageActions = {
   saveNoteAs: () => Promise<void>;
   renameSpaceEntry: (relativePath: string, name: string) => Promise<void>;
   convertNoteToFolder: (notePath: string) => Promise<void>;
+  convertFolderToNote: (folderPath: string) => Promise<void>;
   renderActiveWikilinkEmbed: (target: string, depth: number) => any;
   resetSettings: () => void;
   resizeWithKeyboard: (event: KeyboardEvent, pane: PaneName) => void;
