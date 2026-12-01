@@ -22,10 +22,12 @@ function tableCell(
   alignment: TableAlignment,
   options: RenderInlineOptions,
 ) {
-  const align = alignment ? `text-align:${alignment};` : "";
   const cell = parseTableCell(content);
+  const textAlign = cell.align ?? alignment;
+  const align = textAlign ? `text-align:${textAlign};` : "";
   const colspan = cell.colspan > 1 ? ` colspan="${cell.colspan}"` : "";
   const rowspan = cell.rowspan > 1 ? ` rowspan="${cell.rowspan}"` : "";
+  const dir = cell.dir ? ` dir="${cell.dir}"` : "";
   const background =
     cell.background && TABLE_BACKGROUNDS.has(cell.background)
       ? `background-color:${cell.background};`
@@ -37,7 +39,7 @@ function tableCell(
     return "";
   }
 
-  return `<${tag} class="md-table-cell" data-table-cell data-row="" data-column="" contenteditable="true" spellcheck="true"${colspan}${rowspan}${style}>${body || emptyAnchor()}</${tag}>`;
+  return `<${tag} class="md-table-cell" data-table-cell data-row="" data-column="" contenteditable="true" spellcheck="true"${colspan}${rowspan}${dir}${style}>${body || emptyAnchor()}</${tag}>`;
 }
 
 export function renderTable(lines: string[], options: RenderInlineOptions) {
@@ -61,7 +63,9 @@ export function renderTable(lines: string[], options: RenderInlineOptions) {
       )
       .join("")}</tr>`;
 
-  return `<table class="md-table"><thead>${rowHtml(table.rows[0], 0, "th")}</thead><tbody>${table.rows
+  const dir = table.dir ? ` dir="${table.dir}"` : "";
+
+  return `<table class="md-table"${dir}><thead>${rowHtml(table.rows[0], 0, "th")}</thead><tbody>${table.rows
     .slice(1)
     .map((row, index) => rowHtml(row, index + 1, "td"))
     .join("")}</tbody></table>`;
