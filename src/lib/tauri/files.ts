@@ -66,6 +66,11 @@ export function deletePath(path: string) {
   return invoke("delete_path", { path });
 }
 
+/** Moves `folder/name.dir.md` to `name.md` when the folder holds nothing else. */
+export function collapseDirNote(folder: string) {
+  return invoke<boolean>("collapse_dir_note", { folder });
+}
+
 /** Stored asset path, absolute and `/`-separated. */
 export function writeAsset(dir: string, name: string, bytes: number[]) {
   return invoke<string>("write_asset", { dir, name, bytes });

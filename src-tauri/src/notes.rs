@@ -90,6 +90,46 @@ pub fn rename_path(from: String, to: String) -> Result<(), String> {
     std::fs::rename(from, to).map_err(|error| error.to_string())
 }
 
+/// Turns `folder/<name>.dir.md` into `<name>.md` when that page is the only file.
+#[tauri::command]
+pub fn collapse_dir_note(folder: String) -> Result<bool, String> {
+    let folder = std::path::PathBuf::from(folder);
+    let Some(name) = folder.file_name().and_then(|name| name.to_str()) else {
+        return Ok(false);
+    };
+    let note_name = format!("{name}.dir.md");
+    let note = folder.join(&note_name);
+
+    if !note.is_file() || !dir_only_holds(&folder, &note_name)? {
+        return Ok(false);
+    }
+
+    let Some(parent) = folder.parent() else {
+        return Ok(false);
+    };
+    let dest = parent.join(format!("{name}.md"));
+
+    if dest.exists() {
+        return Ok(false);
+    }
+
+    std::fs::rename(&note, &dest).map_err(|error| error.to_string())?;
+    std::fs::remove_dir(&folder).map_err(|error| error.to_string())?;
+    Ok(true)
+}
+
+fn dir_only_holds(folder: &std::path::Path, name: &str) -> Result<bool, String> {
+    for entry in std::fs::read_dir(folder).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+
+        if entry.file_name() != std::ffi::OsStr::new(name) {
+            return Ok(false);
+        }
+    }
+
+    Ok(true)
+}
+
 #[tauri::command]
 pub fn delete_path(path: String) -> Result<(), String> {
     let path = std::path::PathBuf::from(path);

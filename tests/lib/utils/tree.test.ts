@@ -1,6 +1,7 @@
 const assert = (ok: unknown, msg: string) => {
   if (!ok) throw new Error(msg);
 };
+import { aloneDirNotes, collapsedNotePath } from "../../../src/lib/utils/path";
 import { buildTree } from "../../../src/lib/utils/tree";
 
 const tree = buildTree([
@@ -42,6 +43,24 @@ assert(withDirNotes[1].note === "b.md", "leaf note points at its file");
 assert(
   buildTree(["notes/a.md"])[0].note === undefined,
   "folder without its markdown has no page",
+);
+
+assert(
+  aloneDirNotes(["notes/notes.dir.md", "notes/a.md"]).join() === "",
+  "a folder with a file stays a folder",
+);
+assert(
+  aloneDirNotes(["notes/notes.dir.md", "notes/sub/sub.dir.md"]).join() ===
+    "notes/sub",
+  "only the empty child collapses",
+);
+assert(
+  aloneDirNotes(["notes/notes.dir.md"]).join() === "notes",
+  "a page with no files is a note again",
+);
+assert(
+  collapsedNotePath(["notes.md"], "notes/notes.dir.md") === "notes.md",
+  "an open folder page follows the collapse",
 );
 
 console.log("tree ok");

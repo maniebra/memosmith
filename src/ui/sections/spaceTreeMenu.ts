@@ -5,6 +5,7 @@ import {
   ChevronRight,
   FolderOpen,
   FolderPlus,
+  FileText,
   FolderSymlink,
   Pencil,
   Plus,
@@ -25,6 +26,8 @@ export type TreeMenuDeps = {
   onStartRename: (relativePath: string) => void;
   /** Turns a plain note into a folder holding it as the folder's own page. */
   onConvertToFolder: (notePath: string) => void;
+  /** Turns a folder that holds no files back into a plain note. */
+  onConvertToNote: (folderPath: string) => void;
   /** Absent when the Readables feature is off. */
   onAddReadables?: (folder: string, group: "books" | "media") => void;
   onDelete: (relativePath: string) => void;
@@ -96,6 +99,15 @@ export function treeContextItems(
             label: "Convert to folder",
             icon: FolderSymlink,
             onSelect: () => deps.onConvertToFolder(node.note!),
+          } as ContextMenuItem,
+        ]
+      : []),
+    ...(node.note && node.children?.length === 0
+      ? [
+          {
+            label: "Convert to note",
+            icon: FileText,
+            onSelect: () => deps.onConvertToNote(node.path),
           } as ContextMenuItem,
         ]
       : []),
