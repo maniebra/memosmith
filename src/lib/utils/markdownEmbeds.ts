@@ -82,13 +82,14 @@ export function diagramPreview(
       svg = "";
     }
 
+    const safeDir = dir === "ltr" || dir === "rtl" || dir === "auto" ? dir : "auto";
     const justify = blockJustify(align);
     const widthStyle = width ? ` style="width:${width}px"` : "";
     const body = svg
       ? `<div class="md-diagram-open md-diagram-thumbnail md-diagram-static"${widthStyle}>${svg}</div>`
       : `<div class="md-diagram-open md-diagram-static">Diagram preview unavailable</div>`;
 
-    return `<div dir="${dir ?? "auto"}" class="md-preview md-diagram-preview md-diagram-static-preview" data-code="${group}" style="justify-content:${justify}" contenteditable="false">${body}</div>`;
+    return `<div dir="${safeDir}" class="md-preview md-diagram-preview md-diagram-static-preview" data-code="${group}" style="justify-content:${justify}" contenteditable="false">${body}</div>`;
   }
 
   return `<div class="md-preview md-diagram-preview" data-code="${group}" contenteditable="false"><button type="button" class="md-diagram-open">Edit diagram</button></div>`;
