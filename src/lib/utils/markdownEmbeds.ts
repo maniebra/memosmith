@@ -6,6 +6,7 @@ import { preferredTextDirection } from "./textDirection";
 import type { QuizLabels } from "./markdownQuizRender";
 import {
   attribute,
+  blockJustify,
   escapeHtml,
   lineClass,
   renderInline,
@@ -63,33 +64,31 @@ export function diagramPreview(
     let svg = "";
     let width: number | undefined;
     let align: string | undefined;
+    let dir: string | undefined;
 
     try {
       const parsed = JSON.parse(source || "{}") as {
         svg?: string;
         width?: number;
         align?: string;
+        dir?: string;
       };
 
       svg = parsed.svg ?? "";
       width = typeof parsed.width === "number" ? parsed.width : undefined;
       align = parsed.align;
+      dir = parsed.dir;
     } catch {
       svg = "";
     }
 
-    const justify =
-      align === "center"
-        ? "center"
-        : align === "right"
-          ? "flex-end"
-          : "flex-start";
+    const justify = blockJustify(align);
     const widthStyle = width ? ` style="width:${width}px"` : "";
     const body = svg
       ? `<div class="md-diagram-open md-diagram-thumbnail md-diagram-static"${widthStyle}>${svg}</div>`
       : `<div class="md-diagram-open md-diagram-static">Diagram preview unavailable</div>`;
 
-    return `<div class="md-preview md-diagram-preview md-diagram-static-preview" data-code="${group}" style="justify-content:${justify}" contenteditable="false">${body}</div>`;
+    return `<div dir="${dir ?? "auto"}" class="md-preview md-diagram-preview md-diagram-static-preview" data-code="${group}" style="justify-content:${justify}" contenteditable="false">${body}</div>`;
   }
 
   return `<div class="md-preview md-diagram-preview" data-code="${group}" contenteditable="false"><button type="button" class="md-diagram-open">Edit diagram</button></div>`;
@@ -143,20 +142,29 @@ export function liveDiagramEngine(
 /** Width in pixels and alignment ride along on the opening fence: ```mermaid|center|420 */
 export function liveDiagramLayout(info: string) {
   const parts = info.split("|").map((part) => part.trim());
-  const align = parts.find((part) => part === "center" || part === "right");
+  const align = parts.find((part) =>
+    /^(left|center|right|start)$/.test(part),
+  );
+  const dir = parts.find((part) => /^(ltr|rtl|auto)$/.test(part));
   const width = parts
     .map(Number)
     .find((part) => Number.isFinite(part) && part > 0);
 
-  return { align, width };
+  return { align, dir, width };
 }
 
 export function liveDiagramFenceLine(
   language: string,
   align?: string,
   width?: number,
+  dir?: string,
 ) {
-  return ["```" + language, align, width ? String(Math.round(width)) : ""]
+  return [
+    "```" + language,
+    align,
+    dir,
+    width ? String(Math.round(width)) : "",
+  ]
     .filter(Boolean)
     .join("|");
 }
@@ -168,19 +176,15 @@ export function liveDiagramPreview(
   source: string,
   info: string,
 ) {
-  const { align, width } = liveDiagramLayout(info);
-  const justify =
-    align === "center"
-      ? "center"
-      : align === "right"
-        ? "flex-end"
-        : "flex-start";
+  const { align, dir, width } = liveDiagramLayout(info);
 
-  return `<div class="md-preview md-livediagram-preview" data-code="${group}" data-livediagram-engine="${engine}" data-livediagram="${attribute(
+  return `<div dir="${dir ?? "auto"}" class="md-preview md-livediagram-preview" data-code="${group}" data-livediagram-engine="${engine}" data-livediagram="${attribute(
     source,
   )}"${align ? ` data-livediagram-align="${attribute(align)}"` : ""}${
+    dir ? ` data-livediagram-dir="${attribute(dir)}"` : ""
+  }${
     width ? ` data-livediagram-width="${width}"` : ""
-  } style="justify-content:${justify}" contenteditable="false"></div>`;
+  } style="justify-content:${blockJustify(align)}" contenteditable="false"></div>`;
 }
 
 /** Language of the fenced block that names a database view to embed, as JSON. */

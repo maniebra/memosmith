@@ -1,5 +1,5 @@
 import { assetFolder } from "./assets";
-import { attribute } from "./markdownInline";
+import { attribute, blockJustify, type TextDir } from "./markdownInline";
 import { spotifyMedia } from "./spotify";
 import { youtubeMedia } from "./youtube";
 
@@ -7,7 +7,8 @@ export const MEDIA_LINE = /^(\s*)!\[([^\]\n]*)\]\(([^)\n]+)\)\s*$/;
 
 export type MediaOptions = {
   width?: number;
-  align?: "left" | "center" | "right";
+  align?: "left" | "center" | "right" | "start";
+  dir?: TextDir;
 };
 
 export function isMediaLine(line: string) {
@@ -18,15 +19,24 @@ export function isMediaLine(line: string) {
 export function mediaOptions(line: string): MediaOptions {
   const parts = MEDIA_LINE.exec(line)?.[2].split("|").slice(1) ?? [];
   const width = parts.find((part) => /^\d+$/.test(part));
-  const align = parts.find((part) => /^(left|center|right)$/.test(part));
+  const align = parts.find((part) => /^(left|center|right|start)$/.test(part));
+  const dir = parts.find((part) => /^(ltr|rtl|auto)$/.test(part));
 
   return {
     width: width ? Number(width) : undefined,
     align: align as MediaOptions["align"],
+    dir: dir as MediaOptions["dir"],
   };
 }
 
-export function withMediaOptions(line: string, options: MediaOptions) {
+export function withMediaOptions(
+  line: string,
+  options: {
+    width?: number | null;
+    align?: MediaOptions["align"] | null;
+    dir?: MediaOptions["dir"] | null;
+  },
+) {
   const media = MEDIA_LINE.exec(line);
 
   if (!media) {
@@ -34,8 +44,11 @@ export function withMediaOptions(line: string, options: MediaOptions) {
   }
 
   const [, indent, alt, source] = media;
-  const { width, align } = { ...mediaOptions(line), ...options };
-  const parts = [alt.split("|")[0], align, width].filter(Boolean);
+  const current = mediaOptions(line);
+  const width = "width" in options ? options.width || undefined : current.width;
+  const align = "align" in options ? options.align || undefined : current.align;
+  const dir = "dir" in options ? options.dir || undefined : current.dir;
+  const parts = [alt.split("|")[0], align, dir, width].filter(Boolean);
 
   return `${indent}![${parts.join("|")}](${source})`;
 }
@@ -52,7 +65,7 @@ export function mediaPreview(
 ) {
   const url = attribute(resolveAsset(source));
   const folder = assetFolder(source);
-  const { width, align } = mediaOptions(line);
+  const { width, align, dir } = mediaOptions(line);
   const size = width ? ` style="width:${width}px"` : "";
   const youtube =
     youtubeOnline === undefined
@@ -77,11 +90,5 @@ export function mediaPreview(
       ? ""
       : `<span class="md-resize" aria-hidden="true"></span>`;
 
-  return `<div class="md-preview md-media-preview" style="justify-content:${
-    align === "center"
-      ? "center"
-      : align === "right"
-        ? "flex-end"
-        : "flex-start"
-  }" contenteditable="false"><span class="md-media-wrap">${media}${handle}</span></div>`;
+  return `<div dir="${dir ?? "auto"}" class="md-preview md-media-preview" style="justify-content:${blockJustify(align)}" contenteditable="false"><span class="md-media-wrap">${media}${handle}</span></div>`;
 }

@@ -1,4 +1,5 @@
-import { AlignCenter, AlignLeft, AlignRight, Link } from "@lucide/svelte";
+import { Link } from "@lucide/svelte";
+import { blockStyleItems } from "./blockStyleMenu";
 import { MEDIA_LINE } from "../../../lib/utils/markdownMedia";
 import { spotifyItem } from "../../../lib/utils/spotify";
 import { youtubeVideo } from "../../../lib/utils/youtube";
@@ -14,19 +15,11 @@ export function mediaMenuItems(e: Editor, preview: HTMLElement) {
   const items: ContextMenuItem[] = [];
 
   if (e.props.editable && range) {
-    const aligns = [
-      ["left", "editor.alignLeft", AlignLeft],
-      ["center", "editor.alignCenter", AlignCenter],
-      ["right", "editor.alignRight", AlignRight],
-    ] as const;
-
-    for (const [align, label, icon] of aligns) {
-      items.push({
-        label: e.t(label),
-        icon,
-        onSelect: () => e.setMediaOption(range, { align }),
-      });
-    }
+    items.push(
+      ...blockStyleItems((key) => e.t(key), (patch) =>
+        e.setMediaOption(range, patch),
+      ),
+    );
   }
 
   if (link) {

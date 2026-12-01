@@ -283,24 +283,78 @@ export function renderLine(line: string, options: RenderInlineOptions = {}) {
   return `${checkbox}${prefix ? mark(escapeHtml(prefix)) : ""}${body || emptyAnchor()}`;
 }
 
-export type TextAlign = "left" | "center" | "right";
+export type TextAlign = "left" | "center" | "right" | "start";
+export type TextDir = "ltr" | "rtl" | "auto";
 
-const TEXT_ALIGN = / ?\{(left|center|right)\}$/;
+const LINE_STYLE = / ?\{([^{}\n]+)\}$/;
+const ALIGNS = new Set<string>(["left", "center", "right", "start"]);
+const DIRS = new Set<string>(["ltr", "rtl", "auto"]);
 
-/** A trailing `{center}` (or `{left}`, `{right}`) aligns the whole line. */
+function styleTokens(raw: string) {
+  let align: TextAlign | null = null;
+  let dir: TextDir | null = null;
+
+  for (const token of raw.trim().split(/\s+/)) {
+    if (ALIGNS.has(token)) {
+      align = token as TextAlign;
+    } else if (DIRS.has(token)) {
+      dir = token as TextDir;
+    } else {
+      return null;
+    }
+  }
+
+  return align || dir ? { align, dir } : null;
+}
+
+function styleMarker(align: TextAlign | null, dir: TextDir | null) {
+  const tokens = [align, dir].filter(Boolean);
+
+  return tokens.length ? ` {${tokens.join(" ")}}` : "";
+}
+
+/** A trailing `{center}` / `{rtl}` / `{start auto}` styles the whole line. */
 export function textAlignment(line: string) {
-  const match = TEXT_ALIGN.exec(line);
+  const match = LINE_STYLE.exec(line);
+  const parsed = match ? styleTokens(match[1]) : null;
   const body = match ? line.slice(0, match.index) : line;
 
-  return match && body.trim()
-    ? { body, marker: match[0], align: match[1] as TextAlign }
-    : { body: line, marker: "", align: null };
+  return parsed && body.trim()
+    ? { body, marker: match![0], align: parsed.align, dir: parsed.dir }
+    : { body: line, marker: "", align: null, dir: null };
+}
+
+/** The line with one style field replaced. `null` drops that field. */
+export function withLineStyle(
+  line: string,
+  patch: { align?: TextAlign | null; dir?: TextDir | null },
+) {
+  const current = textAlignment(line);
+  const body = current.marker ? current.body : line;
+  const align = patch.align === undefined ? current.align : patch.align;
+  const dir = patch.dir === undefined ? current.dir : patch.dir;
+
+  return `${body}${styleMarker(align, dir)}`;
 }
 
 /** The line with its alignment marker swapped for `align`, or dropped. */
 export function withTextAlign(line: string, align: TextAlign | null) {
-  const { body } = textAlignment(line);
-  return align ? `${body} {${align}}` : body;
+  return withLineStyle(line, { align });
+}
+
+export function withTextDir(line: string, dir: TextDir | null) {
+  return withLineStyle(line, { dir });
+}
+
+/** `left` and `right` stay physical. Anything else follows the block direction. */
+export function blockJustify(align?: string | null) {
+  return align === "center"
+    ? "center"
+    : align === "right"
+      ? "right"
+      : align === "left"
+        ? "left"
+        : "flex-start";
 }
 
 /** `renderLine`, with the alignment marker folded away like other syntax. */
@@ -308,10 +362,11 @@ export function renderAlignedLine(
   line: string,
   options: RenderInlineOptions = {},
 ) {
-  const { body, marker, align } = textAlignment(line);
+  const { body, marker, align, dir } = textAlignment(line);
 
   return {
     align,
+    dir,
     html: marker
       ? renderLine(body, options) + mark(escapeHtml(marker))
       : renderLine(line, options),
