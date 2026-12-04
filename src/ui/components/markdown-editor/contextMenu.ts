@@ -13,7 +13,7 @@ import { formatMenuItems, textAlignItems } from "./formatMenu";
 import { diagramMenuItems } from "./diagramMenu";
 import { mediaMenuItems } from "./mediaMenu";
 import { playerSlotFor } from "./players";
-import type { ContextMenuApi, Editor } from "./types";
+import type { ContextMenuApi, Editor, ScrollSnapshot } from "./types";
 
 /** What a right click landed on, and what it left selected. */
 export type ContextMenuState = {
@@ -40,6 +40,20 @@ export function createContextMenu(e: Editor): ContextMenuApi {
     pasteClipboard: service.pasteClipboard.bind(service),
     selectAll: service.selectAll.bind(service),
   };
+}
+
+/** ponytail: pin lasts 100ms, drop it if the caret stops moving the page. */
+function holdScroll(e: Editor, snapshot: ScrollSnapshot) {
+  const restore = () => e.restoreScrollSnapshot(snapshot);
+  const nodes = snapshot.map((entry) => entry.node);
+
+  for (const node of nodes) node.addEventListener("scroll", restore);
+  window.addEventListener("scroll", restore, true);
+  restore();
+  window.setTimeout(() => {
+    for (const node of nodes) node.removeEventListener("scroll", restore);
+    window.removeEventListener("scroll", restore, true);
+  }, 100);
 }
 
 /** Puts a collapsed caret under the pointer, unless a real selection exists (or `force`). */
@@ -270,8 +284,7 @@ class EditorContextMenu {
       placeCaretAtPoint(e, event);
     }
 
-    e.restoreScrollSnapshot(snapshot);
-    requestAnimationFrame(() => e.restoreScrollSnapshot(snapshot));
+    holdScroll(e, snapshot);
   }
 
   /** The selection is the prompt; generated markdown lands right after it. */
