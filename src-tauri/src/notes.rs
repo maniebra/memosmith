@@ -118,6 +118,68 @@ pub fn collapse_dir_note(folder: String) -> Result<bool, String> {
     Ok(true)
 }
 
+/// Replaces `folder` with `<name>.md` holding `contents`, when every file is a note.
+#[tauri::command]
+pub fn merge_dir_note(folder: String, contents: String) -> Result<(), String> {
+    let folder = std::path::PathBuf::from(&folder);
+    let Some(name) = folder.file_name().and_then(|name| name.to_str()) else {
+        return Err("Folder has no name".to_string());
+    };
+    let Some(parent) = folder.parent() else {
+        return Err("Folder has no parent".to_string());
+    };
+
+    if !folder.is_dir() {
+        return Err("Folder is missing".to_string());
+    }
+
+    if !notes_only(&folder)? {
+        return Err("Folder still has files".to_string());
+    }
+
+    let dest = parent.join(format!("{name}.md"));
+
+    if dest.exists() {
+        return Err(format!("{} already exists", dest.display()));
+    }
+
+    let temp = parent.join(format!(".{name}.merge.md"));
+    std::fs::write(&temp, contents).map_err(|error| error.to_string())?;
+
+    if let Err(error) = std::fs::remove_dir_all(&folder) {
+        let _ = std::fs::remove_file(&temp);
+        return Err(error.to_string());
+    }
+
+    std::fs::rename(&temp, &dest).map_err(|error| error.to_string())
+}
+
+fn notes_only(dir: &std::path::Path) -> Result<bool, String> {
+    for entry in std::fs::read_dir(dir).map_err(|error| error.to_string())? {
+        let path = entry.map_err(|error| error.to_string())?.path();
+
+        if path.is_dir() {
+            if !notes_only(&path)? {
+                return Ok(false);
+            }
+
+            continue;
+        }
+
+        let extension = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+
+        if !NOTE_EXTENSIONS.contains(&extension.as_str()) {
+            return Ok(false);
+        }
+    }
+
+    Ok(true)
+}
+
 fn dir_only_holds(folder: &std::path::Path, name: &str) -> Result<bool, String> {
     for entry in std::fs::read_dir(folder).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;

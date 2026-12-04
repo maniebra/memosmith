@@ -7,6 +7,7 @@ import {
   FolderPlus,
   FileText,
   FolderSymlink,
+  Merge,
   Pencil,
   Plus,
   Trash2,
@@ -28,6 +29,8 @@ export type TreeMenuDeps = {
   onConvertToFolder: (notePath: string) => void;
   /** Turns a folder that holds no files back into a plain note. */
   onConvertToNote: (folderPath: string) => void;
+  /** Concatenates the notes under a folder into one note and removes it. */
+  onMergeNotes: (folderPath: string) => void;
   /** Absent when the Readables feature is off. */
   onAddReadables?: (folder: string, group: "books" | "media") => void;
   onDelete: (relativePath: string) => void;
@@ -83,6 +86,20 @@ function folderItems(node: TreeNode, deps: TreeMenuDeps): ContextMenuItem[] {
   ];
 }
 
+function mergeItem(node: TreeNode, deps: TreeMenuDeps): ContextMenuItem[] {
+  if (!node.children?.some((child) => !child.readable)) {
+    return [];
+  }
+
+  return [
+    {
+      label: "Merge into note",
+      icon: Merge,
+      onSelect: () => deps.onMergeNotes(node.path),
+    },
+  ];
+}
+
 export function treeContextItems(
   node: TreeNode,
   deps: TreeMenuDeps,
@@ -102,6 +119,7 @@ export function treeContextItems(
           } as ContextMenuItem,
         ]
       : []),
+    ...mergeItem(node, deps),
     ...(node.note && node.children?.length === 0
       ? [
           {

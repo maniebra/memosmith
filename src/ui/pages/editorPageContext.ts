@@ -93,6 +93,7 @@ export type EditorPageActions = {
   renameSpaceEntry: (relativePath: string, name: string) => Promise<void>;
   convertNoteToFolder: (notePath: string) => Promise<void>;
   convertFolderToNote: (folderPath: string) => Promise<void>;
+  mergeFolderNotes: (folderPath: string) => Promise<void>;
   renderActiveWikilinkEmbed: (target: string, depth: number) => any;
   resetSettings: () => void;
   resizeWithKeyboard: (event: KeyboardEvent, pane: PaneName) => void;
