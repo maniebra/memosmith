@@ -189,7 +189,7 @@ class EditorRender {
 
   scrollSnapshot() {
     const containers: ScrollSnapshot = [];
-    let node = this.e.element?.parentElement;
+    let node: HTMLElement | null | undefined = this.e.element;
 
     while (node) {
       const style = getComputedStyle(node);
@@ -208,13 +208,32 @@ class EditorRender {
       node = node.parentElement;
     }
 
+    const root = document.scrollingElement as HTMLElement | null;
+
+    if (
+      root &&
+      root.scrollHeight > root.clientHeight &&
+      !containers.some((entry) => entry.node === root)
+    ) {
+      containers.push({
+        node: root,
+        top: root.scrollTop,
+        left: root.scrollLeft,
+      });
+    }
+
     return containers;
   }
 
   restoreScrollSnapshot(snapshot: ScrollSnapshot) {
     for (const entry of snapshot) {
-      entry.node.scrollTop = entry.top;
-      entry.node.scrollLeft = entry.left;
+      if (entry.node.scrollTop !== entry.top) {
+        entry.node.scrollTop = entry.top;
+      }
+
+      if (entry.node.scrollLeft !== entry.left) {
+        entry.node.scrollLeft = entry.left;
+      }
     }
   }
 
