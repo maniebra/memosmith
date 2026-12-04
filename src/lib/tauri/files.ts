@@ -71,6 +71,11 @@ export function collapseDirNote(folder: string) {
   return invoke<boolean>("collapse_dir_note", { folder });
 }
 
+/** Replaces `folder` with `<name>.md` holding `contents`, when every file is a note. */
+export function mergeDirNote(folder: string, contents: string) {
+  return invoke("merge_dir_note", { folder, contents });
+}
+
 /** Stored asset path, absolute and `/`-separated. */
 export function writeAsset(dir: string, name: string, bytes: number[]) {
   return invoke<string>("write_asset", { dir, name, bytes });

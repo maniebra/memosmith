@@ -25,6 +25,7 @@ import {
   withNoteExtension,
 } from "../../lib/utils/path";
 import type { EditorPageContext } from "./editorPageContext";
+import { mergeFolderIntoNote } from "./mergeFolderNote";
 import {
   deletedMeta,
   deletedNoteContents,
@@ -54,6 +55,7 @@ export function createEntryActions(
     renameSpaceEntry: service.renameSpaceEntry.bind(service),
     convertNoteToFolder: service.convertNoteToFolder.bind(service),
     convertFolderToNote: service.convertFolderToNote.bind(service),
+    mergeFolderNotes: service.mergeFolderNotes.bind(service),
     collapseEmptyFolders: service.collapseEmptyFolders.bind(service),
   };
 }
@@ -112,6 +114,18 @@ class EntryActions {
     } finally {
       keepEmptyFolder(null);
     }
+  }
+
+  mergeFolderNotes(folder: string) {
+    return mergeFolderIntoNote(
+      {
+        context: this.context,
+        core: this.core,
+        refreshSpace: () => this.refreshSpace(),
+        spacePath: (path) => this.spacePath(path),
+      },
+      folder,
+    );
   }
 
   /** Turns `a/b/b.dir.md` back into `a/b.md` when `a/b` holds nothing else. */

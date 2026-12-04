@@ -37,6 +37,7 @@ pub fn run() {
             notes::rename_path,
             notes::delete_path,
             notes::collapse_dir_note,
+            notes::merge_dir_note,
             notes::search_notes,
             notes::load_space_meta,
             notes::save_page_meta,

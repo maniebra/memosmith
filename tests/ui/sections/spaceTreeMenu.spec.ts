@@ -9,6 +9,7 @@ vi.mock("@lucide/svelte", () => ({
   FileText: "icon",
   FolderPlus: "icon",
   FolderSymlink: "icon",
+  Merge: "icon",
   Pencil: "icon",
   Plus: "icon",
   Trash2: "icon",
@@ -27,6 +28,7 @@ const deps = (onConvertToFolder = vi.fn()) => ({
   onStartRename: vi.fn(),
   onConvertToFolder,
   onConvertToNote: vi.fn(),
+  onMergeNotes: vi.fn(),
   onDelete: vi.fn(),
 });
 
@@ -75,5 +77,27 @@ describe("Convert to folder", () => {
 
     (entry as { onSelect: () => void }).onSelect();
     expect(convert).toHaveBeenCalledWith("n");
+  });
+});
+
+describe("Merge into note", () => {
+  it("merges a folder that holds notes", () => {
+    const merge = vi.fn();
+    const items = treeContextItems(
+      {
+        name: "n",
+        path: "n",
+        note: "n/n.dir.md",
+        children: [{ name: "a.md", path: "n/a.md", note: "n/a.md" }],
+      },
+      { ...deps(), onMergeNotes: merge },
+    );
+    const entry = items.find(
+      (item) => "label" in item && item.label === "Merge into note",
+    );
+
+    (entry as { onSelect: () => void }).onSelect();
+    expect(merge).toHaveBeenCalledWith("n");
+    expect(labels(items)).not.toContain("Convert to note");
   });
 });

@@ -217,6 +217,9 @@
             actions.runWithStatus(() =>
               actions.convertFolderToNote(folderPath),
             )}
+          onMergeNotes={(folderPath) =>
+            actions.runWithStatus(() => actions.mergeFolderNotes(folderPath))
+          }
           onMove={(relativePath, destFolder, siblingOrder) =>
             actions.runWithStatus(() =>
               actions.moveSpaceEntry(relativePath, destFolder, siblingOrder),

@@ -40,6 +40,7 @@
   export let onDelete: (relativePath: string) => void;
   export let onConvertToFolder: (notePath: string) => void;
   export let onConvertToNote: (folderPath: string) => void;
+  export let onMergeNotes: (folderPath: string) => void;
   export let onMove: (
     relativePath: string,
     destFolder: string,
@@ -363,6 +364,7 @@
         onDelete={deleteNode}
         {onConvertToFolder}
         {onConvertToNote}
+        {onMergeNotes}
         onMove={moveNode}
         onCancelEdit={cancelEdit}
         {onDetach}
