@@ -34,3 +34,6 @@ tauri-plugin-opener = "2"
 webkit2gtk = "=2.0.2"
 gtk = "0.18"
 lopdf = { version = "0.45.0", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSWindow", "NSButton", "NSControl", "NSResponder", "NSView"] }
