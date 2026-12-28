@@ -32,12 +32,11 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            #[cfg(target_os = "macos")]
-            hide_native_buttons(app)?;
             frame_menu::install(app);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            set_native_controls,
             notes::read_note,
             notes::read_binary,
             notes::write_note,
@@ -84,22 +83,38 @@ pub fn run() {
         .expect("error while running tauri application");
 }
 
-#[cfg(target_os = "macos")]
-fn hide_native_buttons(app: &tauri::App) -> tauri::Result<()> {
-    use objc2_app_kit::{NSWindow, NSWindowButton};
-    use tauri::Manager;
+#[tauri::command]
+fn set_native_controls(window: tauri::Window, native: bool) -> tauri::Result<()> {
+    #[cfg(not(target_os = "macos"))]
+    return window.set_decorations(native);
 
-    let main = app.get_webview_window("main").expect("missing main window");
-    // SAFETY: setup runs on the main thread and the window stays alive for this call.
-    let window = unsafe { &*main.ns_window()?.cast::<NSWindow>() };
-    for button in [
-        NSWindowButton::CloseButton,
-        NSWindowButton::MiniaturizeButton,
-        NSWindowButton::ZoomButton,
-    ] {
-        if let Some(button) = window.standardWindowButton(button) {
-            button.setHidden(true);
+    #[cfg(target_os = "macos")]
+    {
+        use objc2_app_kit::{NSWindow, NSWindowButton, NSWindowTitleVisibility};
+        use tauri::TitleBarStyle;
+
+        // Keep the titled frame for rounded corners even with custom controls.
+        window.set_title_bar_style(if native {
+            TitleBarStyle::Transparent
+        } else {
+            TitleBarStyle::Overlay
+        })?;
+        // SAFETY: synchronous commands run on the main thread with a live NSWindow.
+        let window = unsafe { &*window.ns_window()?.cast::<NSWindow>() };
+        window.setTitleVisibility(if native {
+            NSWindowTitleVisibility::Visible
+        } else {
+            NSWindowTitleVisibility::Hidden
+        });
+        for button in [
+            NSWindowButton::CloseButton,
+            NSWindowButton::MiniaturizeButton,
+            NSWindowButton::ZoomButton,
+        ] {
+            if let Some(button) = window.standardWindowButton(button) {
+                button.setHidden(!native);
+            }
         }
+        Ok(())
     }
-    Ok(())
 }
